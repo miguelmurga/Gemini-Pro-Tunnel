@@ -1,74 +1,60 @@
-# 🐍 APITHON – Protocol Analysis & Gateway PoC (v3.0)
+# 🚀 APITHON - Gemini Pro API Tunnel (Gateway OpenAI-Compatible)
 
-<img width="290" height="263" alt="APITHON Logo" src="https://github.com/user-attachments/assets/295acb6c-0773-4201-85b1-563c16cbcbec" />
+Este proyecto es un **API Gateway de ingeniería inversa** diseñado para transformar tu cuenta de **Gemini Pro** (la interfaz web oficial de Google) en un endpoint local compatible con el formato de OpenAI. 
 
+A diferencia de otros scripts de scraping, APITHON utiliza una técnica de **Inyección Nativa de JS** que garantiza el bypass total de los errores **401 Unauthorized** y **400 Bad Request** impuestos por Google Cloud Armor.
 
+## 🛠️ Cómo Funciona (Deep Sniffing & Injection)
 
-Bienvenido a **APITHON**, un entorno de laboratorio desarrollado por **UnHackerEnCapital** para la **interceptación, sincronización y puenteo (bridging)** de protocolos de comunicación en arquitecturas de modelos de lenguaje a gran escala.
+El motor de APITHON opera en tres fases críticas:
 
-Esta herramienta permite transformar una sesión de navegador autenticada en una pasarela programática (**API Gateway**) compatible con estándares industriales, facilitando auditorías de latencia, seguridad de red y análisis de cabeceras en entornos controlados.
+1.  **Sincronización (Deep Sniffing)**: Playwright abre una instancia persistente de Chrome. Al enviar un mensaje manual ("hola"), el sniffer captura el token anti-CSRF (`at_token` / `SNlM0e`), el identificador de sesión (`f.sid`), el build ID (`bl`) y el token de contexto interno de Pro (`internal_context`).
+2.  **Inyección Nativa (Cero 401)**: Para evitar que Google detecte peticiones externas (TLS Fingerprinting), el script inyecta un comando `fetch()` asíncrono **dentro de la propia consola del navegador**. Esto hace que la petición sea 100% legítima para Google, ya que proviene de un proceso de Chrome autenticado.
+3.  **Extractor Heurístico**: Las respuestas de Gemini Pro vienen saturadas de metadatos (ubicación de Google Maps, IDs de conversación `c_` e IDs de respuesta `r_`). APITHON implementa un motor de filtrado por densidad de puntuación y longitud para extraer solo el cuerpo del mensaje humano.
 
-> ⚖️ **Aviso de Auditoría:** Este software se proporciona con fines estrictamente educativos y de investigación en ciberseguridad. El usuario es el único responsable de asegurar que el análisis se realice sobre servicios donde tenga autorización explícita para auditar protocolos.
+## 📋 Requisitos
 
----
+*   **Python 3.10+**
+*   **Playwright** (`pip install playwright` y `playwright install chromium`)
+*   **Flask** para el gateway.
+*   **WSL con WSLg** o entorno con Servidor X (X11) para ver la ventana de Chrome y loguearte.
 
-## 🚀 Características Principales
+## 🚀 Guía de Uso Rápido
 
-* **Sincronización de Túnel Automatizada:** Inyecta validaciones de actividad automatizadas para estabilizar el flujo de datos y capturar tokens de sesión.
-* **Detección de Entorno Inteligente:** Adapta los comandos, escapes de caracteres y la interfaz según se ejecute en **Windows (CMD/PowerShell)** o **Linux (Bash)**.
-* **Selector de Alcance de Red:**
-    * **Modo Local (L):** Restringe el acceso a la pasarela únicamente al equipo host (127.0.0.1).
-    * **Modo LAN (N):** Expone la interfaz en la red local (0.0.0.0), detectando automáticamente la IP privada del equipo para facilitar la conexión desde otros dispositivos.
-* **TLS Fingerprinting:** Implementa mimetismo de navegador (Chrome 120) para evitar discrepancias en la capa de transporte y asegurar la integridad del túnel.
+1.  **Instalar dependencias**:
+    ```bash
+    pip install flask playwright curl_cffi
+    playwright install chromium
+    ```
 
----
+2.  **Iniciar el Túnel**:
+    ```bash
+    python3 apithon.py
+    ```
 
-## 🔍 ¿Cómo funciona la PoC?
+3.  **Autenticación**:
+    *   Se abrirá una ventana de Chrome. Inicia sesión en tu cuenta de Gemini (asegúrate de que sea la cuenta **Pro**).
+    *   Escribe "hola" en el chat y envíalo.
+    *   La terminal confirmará: `[!!!] PROTOCOLO GEMINI PRO ARMADO Y LISTO [!!!]`.
 
-El sistema opera en tres fases críticas de análisis:
+4.  **Consumir la API**:
+    Mantén el script y el navegador abiertos. Ahora puedes usar tu Gemini Pro desde cualquier aplicación usando el formato OpenAI:
 
-1.  **Interceptación (Sniffing):** Utilizando `Playwright`, el script captura los tokens de persistencia y el contexto dinámico del flujo de datos del objetivo definido.
-2.  **Validación Emulada:** El script automatiza el envío de una señal de validación (`.`) para activar el intercambio de paquetes en el backend del objetivo de forma inmediata.
-3.  **Puenteo (Gateway):** Levanta un servidor Flask que traduce peticiones REST estándar al protocolo interno capturado, permitiendo interoperabilidad con herramientas externas.
+    ```bash
+    curl http://localhost:5000/v1/chat/completions \
+      -H 'Content-Type: application/json' \
+      -H 'Authorization: Bearer UnHackerEnCapital' \
+      -d '{
+        "messages": [
+          {"role": "user", "content": "¿Qué puedes hacer como Gemini Pro?"}
+        ]
+      }'
+    ```
 
----
+## 🛡️ Seguridad y Sesión
 
-## ⚙️ Configuración y Uso
-
-### 1️⃣ Instalación de Dependencias
-Se recomienda el uso de un entorno virtual para mantener la integridad del sistema:
-```bash
-pip install flask playwright curl_cffi
-playwright install chromium
-```
-
-### 2️⃣ Ejecución
-```bash
-python apithon.py
-```
-
-### 3️⃣ Flujo de Trabajo
-1.  **Ingreso de URL:** El sistema solicitará la URL del servicio a analizar (ej: `app.targetservice.io`). El script gestiona automáticamente el protocolo `https://`.
-2.  **Sincronización:** Se abrirá un navegador controlado. **APITHON** intentará validar la sesión automáticamente enviando una señal de actividad (`.`). Una vez sincronizado, los tokens se almacenan de forma segura en memoria volátil.
-3.  **Selección de Modo:**
-    * **Opción 1:** Inicia el servidor API y despliega un tutorial dinámico con comandos `curl` optimizados para **PowerShell**, **CMD** o **Bash**.
-    * **Opción 2:** Abre una terminal de chat directa para interactuar con el backend y analizar las respuestas en crudo.
-
----
-
-### 📸 Guía de Implementación (Modo Pasarela)
-Al activar el modo **Gateway**, APITHON genera el comando exacto que necesitas según tu terminal detectada para asegurar la interoperabilidad:
-
-* **PowerShell:** Utiliza `curl.exe` y formato de escape de comillas específico para evitar conflictos con los alias internos de Windows (`Invoke-WebRequest`).
-* **CMD:** Proporciona la sintaxis clásica de Windows para ejecución directa en la consola estándar.
-* **Linux/Bash:** Genera una estructura con escapes de línea estándar (`\`) para entornos Unix y manejo de comillas simples para el JSON.
+*   **API KEY Local**: Protegida con el Bearer Token `UnHackerEnCapital` (configurable en el script).
+*   **Persistencia**: Si la sesión caduca (Error 401), simplemente envía un mensaje manual en el navegador abierto para refrescar los tokens de Google automáticamente.
 
 ---
-
-### ⚠️ Descargo de Responsabilidad (Disclaimer)
-> Esta herramienta ha sido creada exclusivamente para la comunidad de ciberseguridad. El autor no promueve ni se responsabiliza por el uso de **APITHON** para actividades que infrinjan los Términos de Servicio de cualquier plataforma o que violen leyes locales de acceso a sistemas informáticos.
->
-> **La ética es el pilar fundamental del analista de seguridad.**
-
----
-**Desarrollado por Hefin.net** – 2026
+**Desarrollado para fines de investigación y automatización personal.**
